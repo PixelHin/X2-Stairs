@@ -1,0 +1,64 @@
+# X2 stair-climbing project (Isaac Lab training + AimDK deployment)
+# Keep code, docs and registry in git; keep checkpoints, USD, logs out.
+
+# --- Checkpoints / model weights (large, keep locally / cloud drive) ---
+*.pt
+*.pth
+*.onnx
+*.onnx.json
+checkpoints/
+logs/
+eval-logs/
+outputs/
+wandb/
+runs/
+
+# --- Generated simulation assets ---
+*.usd
+*.usda
+*.usdc
+assets/x2_ultra.usd
+# Official URDF/meshes: keep only if licence allows; default exclude meshes
+*.stl
+*.dae
+*.obj
+meshes/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env_isaaclab/
+
+# --- Isaac Sim / Isaac Lab caches ---
+.cache/
+kit/
+omni_logs/
+*.log
+
+# --- Secrets / credentials (never commit) ---
+.env
+.env.*
+*.key
+*.pem
+credentials*
+*secret*
+*token*
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# --- Local config with machine paths ---
+config/local.*
+*.local.yaml
+*.local.json
+
+# --- Official models from AGIBOT ---
+agibot_x2_urdf/
+x2-stair-sim/agibot_x2_urdf/
