@@ -41,18 +41,18 @@ To reverse: check out the commit, resume from the base checkpoint.
   feet_clearance 0.0003. Yaw fixed; pelvis collapse remains;
   swing/clearance barely moved. eval/MuJoCo not run (gate missed).
 
-## 2026-12-16 Stage B arms-v4 curriculum-easy — NEXT (Grok Build)
-- Base: export/.../iterations/model_7147.pt (resume, load_optimizer=False)
-- Changes: commands 0.1-0.35 m/s, standing 15%, alive 1.0,
-  termination -10, height_floor -20, pelvis_drop -4,
-  maintenance 2.0, swing_knee 0.5, clearance 1.5@0.06 m,
-  air_time 1.0, stillness -1, forward 2, track 4,
-  narrow DR (friction 0.8-1.1, mass +-1, gains 0.9-1.1),
-  pushes +-0.1. Rationale: collapse is the blocker; make task
-  easier + anti-collapse stronger, gait shaping gentler.
-- Command (in x2-isaaclab-task-arms after git pull):
-  python scripts\train.py --task walk --num_envs 4096
-  --max_iterations 2000 --resume <path>\model_7147.pt
-- Then eval_walk 0.3/0.5 + MuJoCo arms replay; push results +
-  every-50 iterations to export/ as before. Mid criterion:
-  episode >400 and rising; if stuck <250, stop and report.
+## 2026-12-16 Stage B arms-v4 curriculum-easy — FINISHED, gate not met
+- Base: export/2026-12-16_arms-v3_16-41-33/iterations/model_7147.pt
+  (load_optimizer=False). Run x2_walk_arms/2026-12-16_18-23-33,
+  final model_9146.pt. 4096 envs, 2000 iterations, ended 19:57 HKT.
+- Iter 9146: episode 865.70, time_out 0.7228,
+  base_height termination 0.2564, bad_orientation 0.0226,
+  error_vel_xy 0.3086, error_vel_yaw 0.1338,
+  forward_progress 0.0327, stillness -0.5380,
+  feet_clearance 0.0001, swing_knee 0.0003.
+- Collapse improved (base_height term 0.97 -> 0.26) and most episodes
+  now reach the time limit. Forward progress stayed near zero and
+  stillness stayed largely negative: it stays up by not walking.
+  Velocity error 0.31 misses the 0.15 gate. eval/MuJoCo not run.
+- Reversal: export/2026-12-16_arms-v4_18-23-33/iterations/model_<iter>.pt
+  every 50 iterations through model_9146.pt. metrics.csv has the scalars.
