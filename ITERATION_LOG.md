@@ -25,19 +25,34 @@ To reverse: check out the commit, resume from the base checkpoint.
 - eval 0.5: survival 0, ep 81, forward 0.55 m
 - MuJoCo: stiff knees, rightward circling (Li observation).
 
-## 2026-12-16 Stage B arms-v3 — FINISHED, gate FAIL
+## 2026-12-16 Stage B arms-v3 — RUNNING
 - Base: model_6148.pt -> surgery -> model_6148_arms.pt (19 DoF)
 - Command: train.py --task walk --num_envs 4096
   --max_iterations 1000 --resume model_6148_arms.pt
-  (folder x2-isaaclab-task-arms, started 16:43 HKT, ended 17:42 HKT)
-- Final iter 7147. Mean episode length 212.45.
-  error_vel_xy 0.0781, error_vel_yaw 0.0575.
-  base_height termination 0.9672, bad_orientation 0.0226, time_out 0.0150.
-  forward_progress 0.0894, stillness -0.1036, swing_knee 0.0030,
-  feet_clearance 0.0003, pelvis_drop -0.0222, com_stance 0.0013.
-- Eval: not run. Training numbers already miss episode >= 900 and
-  show the pelvis-drop termination still dominates.
-- Reversal: export/2026-12-16_arms-v3_16-41-33/iterations/model_<iter>.pt
-  every 50 iterations from 6150 through 7147, plus base_model_6148_arms.pt.
-  metrics.csv has the scalar at each saved iteration.
-  Code: x2-isaaclab-task-arms/ at this commit.
+  (folder x2-isaaclab-task-arms, started 16:43 HKT)
+- Iter 6158/7148: ep 79.95, error_vel_yaw 0.0955,
+  base_height termination 0.9943. Outcome pending.
+
+## 2026-12-16 Stage B arms-v3 — FAIL (commit 70190d9)
+- Run x2_walk_arms/2026-12-16_16-41-33, final model_7147.pt
+  (export/2026-12-16_arms-v3_16-41-33/iterations/, every 50)
+- Iter 7147: episode 212, base_height term 0.967,
+  error_vel_xy 0.078, error_vel_yaw 0.058, swing_knee 0.003,
+  feet_clearance 0.0003. Yaw fixed; pelvis collapse remains;
+  swing/clearance barely moved. eval/MuJoCo not run (gate missed).
+
+## 2026-12-16 Stage B arms-v4 curriculum-easy — NEXT (Grok Build)
+- Base: export/.../iterations/model_7147.pt (resume, load_optimizer=False)
+- Changes: commands 0.1-0.35 m/s, standing 15%, alive 1.0,
+  termination -10, height_floor -20, pelvis_drop -4,
+  maintenance 2.0, swing_knee 0.5, clearance 1.5@0.06 m,
+  air_time 1.0, stillness -1, forward 2, track 4,
+  narrow DR (friction 0.8-1.1, mass +-1, gains 0.9-1.1),
+  pushes +-0.1. Rationale: collapse is the blocker; make task
+  easier + anti-collapse stronger, gait shaping gentler.
+- Command (in x2-isaaclab-task-arms after git pull):
+  python scripts\train.py --task walk --num_envs 4096
+  --max_iterations 2000 --resume <path>\model_7147.pt
+- Then eval_walk 0.3/0.5 + MuJoCo arms replay; push results +
+  every-50 iterations to export/ as before. Mid criterion:
+  episode >400 and rising; if stuck <250, stop and report.
