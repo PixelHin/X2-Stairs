@@ -34,11 +34,13 @@ Nothing on real hardware until simulation gates pass.
 7. Results pushed by Grok Build go in results/ (eval summaries, log
    excerpts) with run folder name in filename.
 
-## Current state (2026-12-16 evening)
+## Current state (2026-12-16 18:00 HKT)
 - Stage A stand: PASS (model_250.pt).
-- Stage B walk: NOT passed. v4 model_6148 eval FAIL (survival 0,
-  forward 0.57 m, stiff knees, rightward circling).
-- arms-v3 (19 DoF, swing_knee, heading/lateral penalties) training
-  started 2026-12-16 16:43 HKT, 1000 iterations resume
-  model_6148_arms.pt (weight surgery), ETA ~17:47 HKT.
-  Next: final log -> eval_walk 0.3/0.5 -> MuJoCo arms replay.
+- Stage B walk: NOT passed.
+- v4 model_6148 eval FAIL (survival 0, forward 0.57 m).
+- arms-v3 FINISHED 17:42 HKT. Run
+  x2_walk_arms/2026-12-16_16-41-33/model_7147.pt.
+  Training ep 212, base_height termination 0.97, error_vel_xy 0.078,
+  error_vel_yaw 0.058. Gate not met. Every checkpoint is in
+  export/2026-12-16_arms-v3_16-41-33/iterations/. Eval and MuJoCo replay not run.
+  Next: Muse reads export/README.md and pushes the next package.

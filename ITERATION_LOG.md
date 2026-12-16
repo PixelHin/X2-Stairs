@@ -25,10 +25,19 @@ To reverse: check out the commit, resume from the base checkpoint.
 - eval 0.5: survival 0, ep 81, forward 0.55 m
 - MuJoCo: stiff knees, rightward circling (Li observation).
 
-## 2026-12-16 Stage B arms-v3 — RUNNING
+## 2026-12-16 Stage B arms-v3 — FINISHED, gate FAIL
 - Base: model_6148.pt -> surgery -> model_6148_arms.pt (19 DoF)
 - Command: train.py --task walk --num_envs 4096
   --max_iterations 1000 --resume model_6148_arms.pt
-  (folder x2-isaaclab-task-arms, started 16:43 HKT)
-- Iter 6158/7148: ep 79.95, error_vel_yaw 0.0955,
-  base_height termination 0.9943. Outcome pending.
+  (folder x2-isaaclab-task-arms, started 16:43 HKT, ended 17:42 HKT)
+- Final iter 7147. Mean episode length 212.45.
+  error_vel_xy 0.0781, error_vel_yaw 0.0575.
+  base_height termination 0.9672, bad_orientation 0.0226, time_out 0.0150.
+  forward_progress 0.0894, stillness -0.1036, swing_knee 0.0030,
+  feet_clearance 0.0003, pelvis_drop -0.0222, com_stance 0.0013.
+- Eval: not run. Training numbers already miss episode >= 900 and
+  show the pelvis-drop termination still dominates.
+- Reversal: export/2026-12-16_arms-v3_16-41-33/iterations/model_<iter>.pt
+  every 50 iterations from 6150 through 7147, plus base_model_6148_arms.pt.
+  metrics.csv has the scalar at each saved iteration.
+  Code: x2-isaaclab-task-arms/ at this commit.
