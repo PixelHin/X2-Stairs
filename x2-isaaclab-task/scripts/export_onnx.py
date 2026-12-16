@@ -8,10 +8,13 @@ No Isaac Sim needed. Run in env_isaaclab:
 Also writes <output>.json with the exact deployment interface and, if
 onnxruntime is importable, verifies ONNX vs PyTorch output parity.
 
-Interface: input obs (1,57) float32 -> output action (1,15) float32.
+Interface: input obs (1,244)  [v8: 57 proprio + 187 height scan] float32 -> output action (1,15) float32.
 Obs order: base_lin_vel(3), base_ang_vel(3), projected_gravity(3),
 velocity_commands(3), joint_pos_rel(15), joint_vel_rel(15),
-last_action(15). joint_pos_rel = joint_pos - default_joint_pos.
+last_action(15), height_scan(187: 17x11 grid, 1.6x1.0 m,
+0.1 m res, yaw-aligned to pelvis, value = sensor_z - hit_z - 0.5,
+clipped (-1,1)). v7 checkpoints (57-dim) CANNOT be exported with this
+script or resumed in v8; retrain flat first. joint_pos_rel = joint_pos - default_joint_pos.
 Action: joint target = default_joint_pos + 0.25 * action, at 50 Hz.
 No observation normalization was used in training.
 """
@@ -24,30 +27,35 @@ import re
 import torch
 import torch.nn as nn
 
+# Isaac Lab articulation order (preserve_order=False in env_cfg.py):
+# verified on Li's PC 2026-12-15 via env.scene['robot'].joint_names.
+# This is the order of joint_pos_rel / joint_vel_rel / last_action in
+# the observation and of the 15-dim action. Do NOT reorder to
+# left-leg/right-leg/waist grouping: external consumers (MuJoCo replay,
+# deployment) must map by these names in this order.
 JOINTS = [
-    "left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint",
-    "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
-    "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint",
-    "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint",
-    "waist_yaw_joint", "waist_pitch_joint", "waist_roll_joint",
+    "left_hip_pitch_joint", "right_hip_pitch_joint", "waist_yaw_joint",
+    "left_hip_roll_joint", "right_hip_roll_joint", "waist_pitch_joint",
+    "left_hip_yaw_joint", "right_hip_yaw_joint", "waist_roll_joint",
+    "left_knee_joint", "right_knee_joint",
+    "left_ankle_pitch_joint", "right_ankle_pitch_joint",
+    "left_ankle_roll_joint", "right_ankle_roll_joint",
 ]
-DEFAULT_POS = [-0.10, 0.0, 0.0, 0.20, -0.10, 0.0,
-               -0.10, 0.0, 0.0, 0.20, -0.10, 0.0,
-               0.0, 0.0, 0.0]
-# Training PD gains (starting guesses, NOT official AimDK values).
-STIFFNESS = [200, 200, 200, 200, 100, 80,
-             200, 200, 200, 200, 100, 80,
-             150, 100, 100]
-DAMPING = [5, 5, 5, 5, 3, 2.5,
-           5, 5, 5, 5, 3, 2.5,
-           4, 3, 3]
+DEFAULT_POS = [-0.10, -0.10, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.20, 0.20, -0.10, -0.10, 0.0, 0.0]
+# Training PD gains (starting guesses, NOT official AimDK values),
+# in the same JOINTS order above.
+STIFFNESS = [200, 200, 150, 200, 200, 100, 200, 200, 100,
+             200, 200, 100, 100, 80, 80]
+DAMPING = [5, 5, 4, 5, 5, 3, 5, 5, 3,
+           5, 5, 3, 3, 2.5, 2.5]
 
 
 class Actor(nn.Module):
     def __init__(self):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(57, 512), nn.ELU(),
+            nn.Linear(244, 512), nn.ELU(),
             nn.Linear(512, 256), nn.ELU(),
             nn.Linear(256, 128), nn.ELU(),
             nn.Linear(128, 15),
@@ -99,7 +107,7 @@ def main():
         raise SystemExit("Actor weights incomplete; not exporting.")
     model.eval()
 
-    dummy = torch.zeros(1, 57)
+    dummy = torch.zeros(1, 244)
     with torch.no_grad():
         print("Test output shape:", model(dummy).shape)
     torch.onnx.export(
@@ -112,19 +120,29 @@ def main():
 
     interface = {
         "checkpoint": os.path.abspath(ckpt_path),
-        "obs_dim": 57,
+        "obs_dim": 244,
         "obs_slices": {
             "base_lin_vel": [0, 3], "base_ang_vel": [3, 6],
             "projected_gravity": [6, 9], "velocity_commands": [9, 12],
             "joint_pos_rel": [12, 27], "joint_vel_rel": [27, 42],
-            "last_action": [42, 57],
+            "last_action": [42, 57], "height_scan": [57, 244],
         },
         "joint_pos_rel_definition": "joint_pos - default_joint_pos",
         "obs_normalization": None,
+        "height_scan": {"grid": [17, 11], "size_m": [1.6, 1.0],
+                        "resolution_m": 0.1, "alignment": "yaw (pelvis)",
+                        "value": "sensor_z - hit_z - 0.5", "clip": [-1.0, 1.0],
+                        "noise_training": "v11 walk uniform +-0.05; stand +-0.02; v8-v10 +-0.1"},
         "action_dim": 15,
         "joints_in_order": JOINTS,
         "default_joint_pos": DEFAULT_POS,
-        "action_formula": "joint_target = default_joint_pos + 0.25 * action",
+        "action_formula": "joint_target = default_joint_pos + 0.25 * "
+                          "clip(action, -1, 1) for v11 stand/walk policies",
+        "action_clip": [-1.0, 1.0],
+        "action_clip_note": "v11 Stage A/B training clipped raw actions "
+                            "to [-1,1] in the RSL-RL wrapper; ONNX "
+                            "output itself is unclipped, so replay/"
+                            "deployment must clip before scaling.",
         "action_scale": 0.25,
         "control_hz": 50,
         "training_pd_stiffness": STIFFNESS,
@@ -146,7 +164,7 @@ def main():
         print("onnxruntime not importable; parity check skipped.")
         return
     rng = np.random.default_rng(42)
-    obs = rng.standard_normal((4, 57)).astype(np.float32)
+    obs = rng.standard_normal((4, 244)).astype(np.float32)
     with torch.no_grad():
         ref = model(torch.from_numpy(obs)).numpy()
     sess = ort.InferenceSession(args.output, providers=["CPUExecutionProvider"])

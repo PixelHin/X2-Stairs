@@ -116,10 +116,22 @@ def main():
         k: (0.0, 0.0) for k in ("x", "y", "z", "roll", "pitch", "yaw")}
     env_cfg.events.reset_robot_joints.params["position_range"] = (1.0, 1.0)
     env_cfg.events.reset_robot_joints.params["velocity_range"] = (0.0, 0.0)
+    # v9: acceptance must be deterministic - turn domain randomization
+    # and observation noise OFF for eval (they are training-only).
+    for _name in ("physics_material", "base_mass", "actuator_gains",
+                  "link_mass", "base_com", "joint_armature",
+                  "joint_friction"):
+        if hasattr(env_cfg.events, _name):
+            setattr(env_cfg.events, _name, None)
+    env_cfg.observations.policy.enable_corruption = False
 
     env = ManagerBasedRLEnv(cfg=env_cfg)
-    env = RslRlVecEnvWrapper(env)
     agent_cfg = make_runner_cfg("x2_stairs_eval", 0)
+    try:
+        env = RslRlVecEnvWrapper(
+            env, clip_actions=getattr(agent_cfg, "clip_actions", None))
+    except TypeError:
+        env = RslRlVecEnvWrapper(env)
     runner = OnPolicyRunner(env, agent_cfg.to_dict(), log_dir=None,
                             device=env_cfg.sim.device)
     print(f"[INFO] Loading {ckpt_path}")
@@ -162,24 +174,30 @@ def main():
     def frac(mask):
         return f"{float(mask.float().mean()):.2f}"
 
-    print()
-    print("=" * 60)
-    print(f"EVAL SUMMARY  riser={args.riser:.2f} m  tread=0.25 m  "
+    lines=[]
+    lines.append("=" * 60)
+    lines.append(f"EVAL SUMMARY  riser={args.riser:.2f} m  tread=0.25 m  "
           f"command={args.command} m/s  envs={n}  steps={args.steps}")
-    print(f"checkpoint            : {ckpt_path}")
-    print(f"survived full episode : {frac(ep_len >= args.steps)}")
-    print(f"mean episode length   : {float(ep_len.float().mean()):.0f}"
+    lines.append(f"checkpoint            : {ckpt_path}")
+    lines.append(f"survived full episode : {frac(ep_len >= args.steps)}")
+    lines.append(f"mean episode length   : {float(ep_len.float().mean()):.0f}"
           f"/{args.steps}")
-    print(f"max height gained (m) : mean {float(max_gain.mean()):.3f}  "
+    lines.append(f"max height gained (m) : mean {float(max_gain.mean()):.3f}  "
           f"median {float(max_gain.median()):.3f}  "
           f"max {float(max_gain.max()):.3f}")
-    print(f"gained >= 1 riser     : {frac(max_gain >= args.riser)}")
-    print(f"gained >= 3 risers    : {frac(max_gain >= 3 * args.riser)}")
-    print(f"gained >= 6 risers    : {frac(max_gain >= 6 * args.riser)}")
-    print(f"max distance (m)      : mean {float(max_dist.mean()):.2f}  "
+    lines.append(f"gained >= 1 riser     : {frac(max_gain >= args.riser)}")
+    lines.append(f"gained >= 3 risers    : {frac(max_gain >= 3 * args.riser)}")
+    lines.append(f"gained >= 6 risers    : {frac(max_gain >= 6 * args.riser)}")
+    lines.append(f"max distance (m)      : mean {float(max_dist.mean()):.2f}  "
           f"max {float(max_dist.max()):.2f}")
-    print("=" * 60)
-    print("Paste this block back. Repeat with --riser 0.13 / 0.16.")
+    lines.append("=" * 60)
+    lines.append("Paste this block back. Repeat with --riser 0.13 / 0.16.")
+    summary = "\n".join(lines)
+    print(summary, flush=True)
+    out = os.path.join(os.getcwd(), f"eval-summary-riser-{args.riser:.2f}.txt")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(summary + "\n")
+    print(f"[INFO] Summary written to {out}", flush=True)
     env.close()
 
 

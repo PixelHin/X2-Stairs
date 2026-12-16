@@ -1,74 +1,120 @@
-# X2 Ultra-N 上樓梯 Isaac Lab 訓練任務（第六版，2026-12-11 修訂）
+# X2 Ultra-N v11 Stage B v3：腰部反向擺動＋步態獎勵（2026-12-15）
 
-目標：Agibot X2 Ultra-N 上樓梯，級高 10–16 cm、級深 25 cm，只上不落。
-官方 AimDK 只提供 ONNX 部署、不提供訓練，所以策略在這裡自行訓練，
-之後匯出 ONNX 再用官方 x2_rl_deploy 在 MuJoCo 驗證。
+目標順序：**站穩（Stage A 已過）→ 走路（本包）→ 單級 → 連續樓梯。**
 
-**第一里程碑是平地站立／行走，不是即刻上樓梯。** 平地未學好之前不要跑樓梯任務。
+目前 Stage B 未過。下一步是 v3 平地走路；單級與連續樓梯先關閉。磁碟上的 `eval-summary-walk-0.30.txt` 與 `eval-summary-walk-0.50.txt` 不是過關：它們評的是 v1 `model_1749.pt`，20 秒只前進 0.01 m，當時的 PASS 只查了存活。
 
-> 未在你的機器實測。這包按 Isaac Lab v2.3.1 / Isaac Sim 5.1.0 的
-> manager-based API 寫成，在無法運行 Isaac Lab 的環境中編寫，
-> 只驗證了 Python 語法。第一次運行大機會有 API／路徑小錯誤，
-> 把完整錯誤輸出貼回來逐個修。
+## 為什麼要 v3（實測，2026-12-15）
+Stage B v2 中途（迭代 2676/3249）證明它肯走、跟得上指令：
+error_vel_xy **0.0391**、forward_progress 上升、stillness 近零。
+但存活崩了：episode length **137.69**、bad_orientation 終止
+**0.8033**、feet_clearance 約 0。MuJoCo 重播影片：邁幾步、
+上半身前傾左右搖晃、幾秒倒下。走得動，但平衡不行。
 
-## 內容
-- `x2_stair/robot_cfg.py` — X2 articulation 設定（官方 v1.4.0 URDF 關節名／力矩上限；只控制雙腿＋腰 15 DoF，手臂／頭由 PD 保持預設姿勢）
-- `x2_stair/env_cfg.py` — 平地與樓梯環境（觀測、獎勵、終止、域隨機化、樓梯地形課程：級深 0.25 m，級高由地形等級 0.05→0.16 m）
-- `x2_stair/mdp.py` — 自訂獎勵（上樓梯進度、腳掌淨空、接觸）
-- `x2_stair/agents.py` — RSL-RL PPO 設定（按 12 GB VRAM 調校）
-- `scripts/train.py` — 訓練入口（flat / stairs）
-- `scripts/convert_urdf.py` — URDF→USD 轉換包裝
-- `assets/` — 官方 URDF 副本（只作參考；轉換時要用官方 repo 內連 meshes 的版本）
+Li 步行指引（2026-12-15）：舉前左腳同時舉右手、保持上半身
+平衡、重心移到前腳、後腳收向前再舉右腳同時舉左手、無時無刻
+保持上半身平衡。Li 決定：**不擴手臂關節**（手臂保持鎖定、
+15 關節介面不變、checkpoint 可接續），用**腰部反向擺動**代替
+手臂擺動，配合步態獎勵引導重心轉移和上半身直立。
 
-## 安裝（Windows PowerShell）
-解壓到 `C:\x2-isaaclab-task`，然後：
+## v3 改動（介面不變：obs 244、action 15、height scan、手臂鎖定）
+- **waist_counter**（權重 0.3，新增）：獎勵 waist_yaw 與左右
+  hip_pitch 差反相，公式
+  `clamp(-waist_yaw × (left_hip_pitch − right_hip_pitch), 0, 0.05)/0.05`，
+  即左腳向前時腰向反方向扭，代替右手向前擺。雙腳併攏站立時
+  hip 差約 0，扭腰刷不到分；零指令 env 不計。
+  注意符號假設：若 MuJoCo 影片見腰是跟前腳同方向扭（不是反向），
+  把 mdp.py `waist_counter_rotation` 的負號去掉再訓。
+- **com_stance**（權重 0.5，新增）：單腳支撐時獎勵骨盆橫向移到
+  支撐腳上方，公式 `exp(-(y/0.10)²)`，y 是支撐腳在身體座標的
+  橫向偏移（骨盆在兩腳中間 |y| 約半髖寬、低分；移到支撐腳
+  上方 y 約 0、滿分）。只獎橫向、不獎縱向（行走時重心是
+  經過支撐腳，鎖死縱向會阻前進）。
+- **上半身直立加強**：flat_orientation -2.5 → **-4.0**、
+  ang_vel_xy -0.15 → **-0.25**、新增 torso_tilt -1.5
+  （傾角 sin² 懲罰，傾得越多罰得越重）。
+- **交替步態加強**：feet_clearance 1.0 → **2.0**（目標高
+  0.10 → 0.08 m，梯度易學）、feet_air_time 1.0 → 1.5、
+  single_support 0.5 → 0.8、新增 double_support -0.2
+  （有指令時雙腳著地小罰，課稅拖步；權重小，因為真步態
+  本來有短暫雙支撐）、both_airborne -2.0 保留。
+- **存活價值提高**：alive 0.5 → **0.75**、跌倒終止懲罰
+  -5.0 → **-8.0**。
+- 保留 v2 核心：track_lin_vel_xy 5.0、forward_progress 封頂
+  3.0、stillness -2.0、standing envs 10%。
+- 指令收窄：lin_vel_x 0.2–0.6 → **0.2–0.5**（先平衡、後速度）；
+  lin_vel_y ±0.1、ang_vel_z ±0.3 不變。
+- DR 中等不變。PPO：resume 探索 std 重置 **0.25**（v2 是 0.3；
+  v2 已學會邁步，少些探索保平衡）；entropy 0.001、lr 7e-4、
+  action clip [-1, 1]、每 50 迭代存 checkpoint。
 
-```powershell
-conda activate env_isaaclab
-if (-not (Test-Path C:\agibot_x2_urdf)) { cd C:\; git clone --depth 1 https://github.com/AgibotTech/agibot_x2_urdf.git }
-cd C:\IsaacLab
-isaaclab.bat -p scripts\tools\convert_urdf.py C:\agibot_x2_urdf\X2_URDF-v1.4.0\X2-Ultra_simple_collision.urdf C:\x2-isaaclab-task\assets\x2_ultra.usd --merge-joints --joint-stiffness 0.0 --joint-damping 0.0 --joint-target-type none --headless
+## 關節順序警告（重要）
+訓練介面是 articulation 順序（左右交錯加腰穿插，preserve_order
+未設定）。**不要加 preserve_order=True**，會令所有 checkpoint
+resume 失效。export_onnx.py 和 MuJoCo replay_mujoco.py 必須用
+修正版（同一順序 + action clip [-1, 1]）。
+
+## 安裝
+解壓本包覆蓋
+`C:\Users\rain.li\StudioProjects\Agibot\X2-Climbing\x2-isaaclab-task`，
+**保留 assets\x2_ultra.usd，不要刪除**。
+注意 Stage B log 在 `x2-isaaclab-task\logs\`，不在 `C:\IsaacLab\logs`。
+
+## 訓練流程（cmd，不是 PowerShell）
+v3 resume **肯走的 v2 checkpoint**（迭代約 2676 附近：error_vel_xy 低、forward_progress 上升、episode 仍短）。不要 resume v1 `logs\rsl_rl\x2_walk\2026-12-15_11-55-43\model_1749.pt`（站著不動；上面的 walk summary 不是過關）。v2 若跑到結尾退回站著不動（episode 很長、前進近零），不要拿最後一檔（例如 `model_3249.pt`），改用 2676 附近仍在走的存檔（每 50 迭代一檔，約 `model_2650.pt` 或 `model_2700.pt`）。
+
+先查出該 run 資料夾，再對 log 選檔：
+```cmd
+set PYTHONPATH=C:\Users\rain.li\StudioProjects\Agibot\X2-Climbing\x2-isaaclab-task
+cd /d C:\Users\rain.li\StudioProjects\Agibot\X2-Climbing\x2-isaaclab-task
+dir /b /od logs\rsl_rl\x2_walk
+dir /b /od logs\rsl_rl\x2_walk\<v2走路run>
 ```
+把下面 `<v2走路run>` 和 `<v2走路model>` 換成選到的確切名稱，不要猜，也不要用 `model_1749.pt`。
 
-注意：第一版的 `--make-instanceable` 不是 Isaac Lab v2.3 URDF 轉換器的參數
-（那是 MJCF／mesh 轉換器的），會直接報 unrecognized arguments，請用上面第二版命令。
-`--joint-target-type none` 是因為關節 PD 由 `robot_cfg.py` 定義，轉換時先停用預設 drive。
-如果參數仍不同，先跑 `isaaclab.bat -p scripts\tools\convert_urdf.py --help` 看正確用法。
-
-## 訓練：先平地
-```powershell
-conda activate env_isaaclab
-cd C:\IsaacLab
-$env:PYTHONPATH = "C:\x2-isaaclab-task"
-isaaclab.bat -p C:\x2-isaaclab-task\scripts\train.py --task flat --headless --num_envs 1024 --max_iterations 1500
+Smoke test（10 迭代，resume 上面選的 v2 走路 checkpoint）：
+```cmd
+"C:\Users\rain.li\AppData\Local\miniconda3\envs\env_isaaclab\python.exe" scripts\train.py --task walk --num_envs 4096 --max_iterations 10 --resume logs\rsl_rl\x2_walk\<v2走路run>\<v2走路model>
 ```
+Smoke 正常訊號：log 出現 Episode_Reward/waist_counter、
+com_stance、torso_tilt、double_support 四項新獎勵；無
+WARNING／traceback（特別留意 joint/body 名稱 lookup 的
+ValueError）。初期獎勵下跌屬正常（新懲罰在課稅傾倒）。
 
-- 12 GB VRAM 先用 1024 個環境；穩定後可試 2048；CUDA out of memory 就降到 512。
-- 先跑 10 個迭代確認無錯誤（`--max_iterations 10`），再跑正式訓練。
-- 看 Mean reward 與 episode length 是否上升；checkpoint 在 `C:\IsaacLab\logs\rsl_rl\x2_flat\`。
-
-## 訓練：再樓梯（平地學好之後）
-```powershell
-isaaclab.bat -p C:\x2-isaaclab-task\scripts\train.py --task stairs --headless --num_envs 1024 --max_iterations 3000 --resume C:\IsaacLab\logs\rsl_rl\x2_flat\<日期>\model_1499.pt
+長訓練（1500 迭代，4096 envs，約 1.5 小時）：
+```cmd
+"C:\Users\rain.li\AppData\Local\miniconda3\envs\env_isaaclab\python.exe" scripts\train.py --task walk --num_envs 4096 --max_iterations 1500 --resume logs\rsl_rl\x2_walk\<v2走路run>\<v2走路model>
 ```
+OOM 就退 2048 envs。中途約新 run 迭代 750 貼 log 檢查：
+- **episode length 由 137.69 上升、過 400**（最重要）
+- **bad_orientation 終止由 0.8033 明顯下降**
+- error_vel_xy 維持低位（<0.15 左右，不要為平衡犧牲到站著不動）
+- feet_clearance／single_support 明顯 >0、waist_counter／
+  com_stance >0（腰反擺和重心轉移學到了）
+- stillness 不回升大負值（沒有退回站著不動）
 
-樓梯地形是 inverted pyramid stairs（中央平台在底部、四邊向上），
-課程由低級高逐步到 16 cm。第六版修正：第五版及之前用的是普通
-pyramid stairs，中央平台在頂部，向外走是落樓梯，會把策略訓練成
-落樓梯而非上樓梯，請勿用舊版跑樓梯訓練。第六版同時把
-stair_progress 改為獎勵向外（上行）速度、feet_clearance 改為相對
-支撐腳高度計算。平地訓練不受影響，checkpoint 可照常 resume。
+## 驗收（兩關全過才算 Stage B 過）
+1. Isaac eval_walk（最新 checkpoint，指令 0.3 同 0.5）：
+```cmd
+"C:\Users\rain.li\AppData\Local\miniconda3\envs\env_isaaclab\python.exe" scripts\eval_walk.py --checkpoint logs\rsl_rl\x2_walk\<新run>\model_<最新>.pt --command 0.3
+"C:\Users\rain.li\AppData\Local\miniconda3\envs\env_isaaclab\python.exe" scripts\eval_walk.py --checkpoint logs\rsl_rl\x2_walk\<新run>\model_<最新>.pt --command 0.5
+```
+PASS = 存活 ≥0.90、episode ≥900、前進 ≥3 m（0.3）／≥5 m（0.5）、
+速度誤差 <0.15。
+2. MuJoCo 重播（修正版 replay_mujoco.py，先 export ONNX 用確切
+   checkpoint 路徑）：平地 command 0.3 存活 >10 秒，pd-scale
+   0.8／1.0／1.2 三檔全過，並看 summary 距離（>10 秒應前進約
+   3 m 上下，站著不動不算過）和步態影片（上半身直立、左右腳
+   交替、腰有反向擺動、無跳躍）。
 
-## 已知風險／預期錯誤
-- URDF 轉換：mesh 路徑、fixed joint 合併、碰撞體可能出錯；simple_collision 版較適合訓練。
-- 關節順序／預設姿勢符號：hip/knee/ankle 符號按 MuJoCo 原型假設，未在 Isaac 驗證；站不穩先查這裡。
-- PD 增益是按力矩上限估的起點，不是官方值；抖動或太軟都要調 `robot_cfg.py`。
-- 接觸感測器 prim 路徑（ankle_roll_link / pelvis / torso_link）如與 USD 結構不符會報錯，貼回錯誤調整。
-- Isaac Lab API 細節（mdp 函數名、terrain 參數）如有出入，貼回 traceback。
-- 策略目前是盲的（只有本體感測，沒有 height scan／相機）：平地里程碑沒問題，
-  但上樓梯階段大機會需要加地形高度觀測，屆時觀測維度改變、平地 checkpoint 不能直接 resume，
-  要預留重新訓練或做維度遷移。第二版先不加，避免未實測的感測器 API 擋住平地里程碑。
-- 驅動 621.47 非驗證版 580.88，headless 訓練不受 RTX 渲染影響；要 GUI 畫面才考慮降版。
+## 失敗解讀
+- episode length 不升、bad_orientation 終止不降：直立懲罰仍不夠
+  或探索太激進，降噪聲 std 到 0.2 或再加 flat_orientation。
+- 存活升但 error_vel_xy 大升、stillness 回大負值：退回站著不動，
+  alive／直立加太重，調回 alive 0.5 或減 torso_tilt。
+- waist_counter 長期約 0 但步態在改善：腰反擺沒學到或符號反了，
+  看 MuJoCo 影片腰扭方向，必要時翻 mdp.py 符號。
+- Isaac 過、MuJoCo 跌：Sim2Sim 差距，檢查 pd 三檔同步態影片，
+  不要直接上真機。
 
-## 安全
-訓練策略未過仿真驗證與安全門檻之前，**不要部署到真機**。
+未上真機、不可部署。Stage B 過關後才做 Stage C 單級樓梯。

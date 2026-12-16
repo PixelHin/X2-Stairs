@@ -11,7 +11,7 @@ milestone (flat standing/walking) as small as possible.
 import os
 
 import isaaclab.sim as sim_utils
-from isaaclab.actuators import ImplicitActuatorCfg
+from isaaclab.actuators import DelayedPDActuatorCfg, ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
 
 # USD produced by scripts/convert_urdf.py (see README). Override with
@@ -80,42 +80,66 @@ X2_CFG = ArticulationCfg(
     actuators={
         # PD gains are starting guesses scaled by effort limit; tune
         # from training logs. They are NOT official AimDK values.
-        "legs": ImplicitActuatorCfg(
+        # v9: policy joints use DelayedPDActuatorCfg (explicit PD like
+        # MuJoCo, command delay 0-3 physics steps sampled per env at
+        # reset) instead of implicit solver PD, for Sim2Sim robustness.
+        # Arms/head stay implicit.
+        "legs": DelayedPDActuatorCfg(
             joint_names_expr=[".*_hip_.*_joint", ".*_knee_joint"],
+            effort_limit=120.0,
             effort_limit_sim=120.0,
+            velocity_limit=11.94,
             velocity_limit_sim=11.94,
             stiffness=200.0,
             damping=5.0,
+            min_delay=0,  # v9: 0-3 physics steps = 0-15 ms
+            max_delay=3,
         ),
         # Effort/velocity limits below match the URDF per joint group
         # (ankle roll 36, waist pitch/roll 36, wrists 6, head 2-3 N.m).
-        "ankle_pitch": ImplicitActuatorCfg(
+        "ankle_pitch": DelayedPDActuatorCfg(
             joint_names_expr=[".*_ankle_pitch_joint"],
+            effort_limit=60.0,
             effort_limit_sim=60.0,
+            velocity_limit=13.61,
             velocity_limit_sim=13.61,
             stiffness=100.0,
             damping=3.0,
+            min_delay=0,  # v9: 0-3 physics steps = 0-15 ms
+            max_delay=3,
         ),
-        "ankle_roll": ImplicitActuatorCfg(
+        "ankle_roll": DelayedPDActuatorCfg(
             joint_names_expr=[".*_ankle_roll_joint"],
+            effort_limit=36.0,
             effort_limit_sim=36.0,
+            velocity_limit=14.66,
             velocity_limit_sim=14.66,
             stiffness=80.0,
             damping=2.5,
+            min_delay=0,  # v9: 0-3 physics steps = 0-15 ms
+            max_delay=3,
         ),
-        "waist_yaw": ImplicitActuatorCfg(
+        "waist_yaw": DelayedPDActuatorCfg(
             joint_names_expr=["waist_yaw_joint"],
+            effort_limit=120.0,
             effort_limit_sim=120.0,
+            velocity_limit=11.94,
             velocity_limit_sim=11.94,
             stiffness=150.0,
             damping=4.0,
+            min_delay=0,  # v9: 0-3 physics steps = 0-15 ms
+            max_delay=3,
         ),
-        "waist_pitch_roll": ImplicitActuatorCfg(
+        "waist_pitch_roll": DelayedPDActuatorCfg(
             joint_names_expr=["waist_pitch_joint", "waist_roll_joint"],
+            effort_limit=36.0,
             effort_limit_sim=36.0,
+            velocity_limit=14.66,
             velocity_limit_sim=14.66,
             stiffness=100.0,
             damping=3.0,
+            min_delay=0,  # v9: 0-3 physics steps = 0-15 ms
+            max_delay=3,
         ),
         "arms": ImplicitActuatorCfg(
             joint_names_expr=[".*_shoulder_pitch_joint",

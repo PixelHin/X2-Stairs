@@ -62,3 +62,7 @@ config/local.*
 # --- Official models from AGIBOT ---
 agibot_x2_urdf/
 x2-stair-sim/agibot_x2_urdf/
+
+# --- exported results ---
+*.mp4
+*.txt
