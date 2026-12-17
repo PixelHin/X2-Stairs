@@ -678,12 +678,12 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
         # linearly capped at command, stillness under command is
         # taxed, alive halved. Resume model_1749 (standing base).
         r = self.rewards
-        r.alive.weight = 1.0  # arms-v4  # v3: was 0.5, value survival more
+        r.alive.weight = 0.15  # arms-v6 mc-rl: alive paid standing  # arms-v4  # v3: was 0.5, value survival more
         r.termination_penalty.weight = -10.0  # arms-v4  # v3: was -5.0
-        r.forward_progress.weight = 4.0  # arms-v5  # arms-v4
-        r.stillness.weight = -3.0  # arms-v5  # arms-v4
+        r.forward_progress.weight = 3.0  # arms-v6  # arms-v5  # arms-v4
+        r.stillness.weight = -2.0  # arms-v6  # arms-v5  # arms-v4
         r.track_lin_vel_xy.weight = 6.0  # arms-v5  # arms-v4
-        r.track_lin_vel_xy.params["std"] = 0.25
+        r.track_lin_vel_xy.params["std"] = 0.316  # arms-v6 mc-rl tight kernel
         r.track_ang_vel_z.weight = 3.0  # arms-v3: was 1.5, v4 circled right (error_vel_yaw 0.5263)
         r.track_ang_vel_z.params["std"] = 0.15  # arms-v3: was 0.25, tighter heading
         r.swing_knee.weight = 1.0  # arms-v5  # arms-v4: was destabilising  # arms-v3: swing knee into 0.6-0.9 rad band (Li: knee must drive leg)
@@ -725,7 +725,7 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
         r.low_progress.weight = 0.0
 
         # --- Terminations: same tight Stage A gates. ---
-        self.terminations.base_height.params["minimum_height"] = 0.50
+        self.terminations.base_height.params["minimum_height"] = 0.35  # arms-v6 mc-rl: allow crouch recovery
         self.terminations.bad_orientation = TerminationTermCfg(
             func=mdp.bad_orientation,
             params={"limit_angle": 0.8,
