@@ -125,24 +125,17 @@ To reverse: check out the commit, resume from the base checkpoint.
 - Judge forward/stillness/error + episode; eval+MuJoCo if
   episode >700 with forward progress. Push export/ every-50.
 
-## 2026-12-17 Stage B arms-v6 — FAIL tip-over (run 14-06-20)
-- Base export/2026-12-16_arms-v4_18-23-33/iterations/model_9146.pt.
-  Code 1786163. Run x2_walk_arms/2026-12-17_14-06-20,
-  final model_11145.pt. 4096 envs, 2000 iters, ended 15:53 HKT.
-- Walk weights as committed: alive 0.15, track std 0.316,
-  height termination floor 0.35 m, forward 3, stillness -2,
-  commands 0.2-0.45, standing 5%. Height penalty terms kept.
-- Iter 11145: episode 314.85, time_out 0.0625,
-  base_height 0.0000, bad_orientation 0.9377,
-  error_vel_xy 0.1502, error_vel_yaw 0.0975,
-  forward_progress 0.0728, stillness -0.3506,
-  feet_clearance 0.0013, swing_knee 0.0058.
-  Height deaths are gone. Episodes now tip over. Knees and
-  clearance still do not move. Longer point was iter 9500:
-  episode 543.47, time_out 0.6042, bad_orientation 0.3958.
-- Preview only: model_9900 MuJoCo flat, command 0.3, fell at
-  2.9 s after 0.75 m (export/preview/, not a gate).
-  eval_walk and pd 0.8/1.0/1.2 not run (episode under 700).
-- Reversal: export/2026-12-17_arms-v6_14-06-20/iterations/
-  model_9150.pt through model_11145.pt, plus metrics.csv.
-  model_9500.pt is the longer-episode save.
+## 2026-12-17 Stage B arms-v6 — FAIL tipping (commit 030f380)
+- Final model_11145 episode 315, base_height term 0,
+  bad_orientation 0.938, swing_knee 0.006. Best model_9500
+  episode 543, time_out 0.60. Preview 9900 fell 2.9 s.
+
+## 2026-12-17 Stage B arms-v7 upright+gait — NEXT
+- Base: arms-v6 model_9500.pt, 2000 iterations.
+- flat_orientation -8, torso_tilt -3, swing_knee 2.0,
+  clearance 3.0@0.08, air_time 2.0, arm_deviation -0.5
+  (docs/2026-12-17-walk-joint-motion.md: swing knee only,
+  quiet roll/yaw/waist, upright torso).
+- train.py --task walk --num_envs 4096 --max_iterations 2000
+  --headless --resume <path>\model_9500.pt
+- Eval+MuJoCo pd 0.8/1.0/1.2 if episode >700 with forward.

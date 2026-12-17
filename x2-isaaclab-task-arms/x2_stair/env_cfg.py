@@ -686,7 +686,7 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
         r.track_lin_vel_xy.params["std"] = 0.316  # arms-v6 mc-rl tight kernel
         r.track_ang_vel_z.weight = 3.0  # arms-v3: was 1.5, v4 circled right (error_vel_yaw 0.5263)
         r.track_ang_vel_z.params["std"] = 0.15  # arms-v3: was 0.25, tighter heading
-        r.swing_knee.weight = 1.0  # arms-v5  # arms-v4: was destabilising  # arms-v3: swing knee into 0.6-0.9 rad band (Li: knee must drive leg)
+        r.swing_knee.weight = 2.0  # arms-v7 joint-motion doc  # arms-v5  # arms-v4: was destabilising  # arms-v3: swing knee into 0.6-0.9 rad band (Li: knee must drive leg)
         r.lateral_vel.weight = -4.0  # arms-v3: tax sideways drift (eval lateral mean 0.38 m)
         r.yaw_rate_error.weight = -3.0  # arms-v3: quadratic yaw gradient where exp kernel saturates
         r.base_height_maintenance.weight = 2.0  # arms-v4 anti-collapse  # Li v4 merged: was 0.5 (arms base had 1.0)
@@ -695,18 +695,18 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
         r.pelvis_drop.weight = -4.0  # arms-v4 anti-collapse  # Li v4 merged: linear penalty 0.66 m -> 0.50 m floor
         r.stance_knee.weight = -1.5  # Li v4 merged: stance knee past 0.60 rad drops pelvis
         # Moderate gait shaping (below v10 weights).
-        r.feet_clearance.weight = 2.0  # arms-v5  # arms-v4  # arms-v3: was 2.0, pair with swing-knee flexion
+        r.feet_clearance.weight = 3.0  # arms-v7  # arms-v5  # arms-v4  # arms-v3: was 2.0, pair with swing-knee flexion
         r.feet_clearance.params["target_height"] = 0.08  # arms-v5  # arms-v4  # arms-v3: was 0.08, real step height
-        r.feet_air_time.weight = 1.5  # arms-v5  # arms-v4  # arms-v3: was 1.5, longer swing phase
+        r.feet_air_time.weight = 2.0  # arms-v7  # arms-v5  # arms-v4  # arms-v3: was 1.5, longer swing phase
         r.single_support.weight = 0.8  # Li v4 merged (arms-base v4 had 1.2)
         r.double_support.weight = -0.2  # Li v4 merged (arms-base v4 had -0.4)
         # v3 Li gait guidance, arms locked:
         r.waist_counter.weight = 0.15  # arms version: halved, real arms now counter-swing
         r.arm_counter.weight = 0.3  # shoulder pitch anti-phase vs opposite hip
-        r.arm_deviation.weight = -0.2  # anti-windmill: shoulder deviation tax
+        r.arm_deviation.weight = -0.5  # arms-v7 quiet shoulder_roll  # anti-windmill: shoulder deviation tax
         r.com_stance.weight = 0.5  # Li v4 merged (arms-base v4 had 0.8/std 0.12); std stays 0.10
-        r.torso_tilt.weight = -1.5  # sin^2 tilt penalty
-        r.flat_orientation.weight = -4.0  # v3: was -2.5 inherited
+        r.torso_tilt.weight = -3.0  # arms-v7  # sin^2 tilt penalty
+        r.flat_orientation.weight = -8.0  # arms-v7 anti-tip  # v3: was -2.5 inherited
         r.ang_vel_xy.weight = -0.25  # v3: was -0.15 inherited
         r.feet_contact.weight = 0.0  # v2: both-feet-down pay fights stepping
         r.both_airborne.weight = -2.0  # v2: was -1.0
