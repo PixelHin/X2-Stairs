@@ -107,3 +107,23 @@ To reverse: check out the commit, resume from the base checkpoint.
 - Judge by forward_progress/stillness/error_vel_xy + episode;
   eval_walk 0.3/0.5 + MuJoCo pd 0.8/1.0/1.2 if episode >700
   AND forward_progress clearly up. Push export/ every-50.
+
+## 2026-12-17 Stage B arms-v5 — FAIL collapse returns (run 10-09-26)
+- Base export/2026-12-16_arms-v4_18-23-33/iterations/model_9146.pt.
+  Code aef8770. Run x2_walk_arms/2026-12-17_10-09-26,
+  final model_11145.pt. 4096 envs, 2000 iters, ended 12:03 HKT.
+- Walk weights as committed: commands 0.2-0.45, standing 5%,
+  forward 4, track 6, stillness -3, swing_knee 1.0,
+  clearance 2.0 at 0.08 m, air_time 1.5, height terms unchanged.
+  alive stayed 1.0 on X2WalkEnvCfg. The logged alive 0.5 edit
+  was applied to X2StandEnvCfg, so this run did not use it.
+- Iter 11145: episode 155.90, time_out 0.0007,
+  base_height 0.9868, bad_orientation 0.0312,
+  error_vel_xy 0.0615, error_vel_yaw 0.0660,
+  forward_progress 0.1140, stillness -0.0553,
+  feet_clearance 0.0010, swing_knee 0.0075.
+  Forward drive is higher than arms-v4 (0.033) and episodes
+  die by pelvis height again. Eval/MuJoCo not run
+  (episode stayed near 156, below the 700 bar).
+- Reversal: export/2026-12-17_arms-v5_10-09-26/iterations/model_<iter>.pt
+  and metrics.csv. Saves are model_9150.pt through model_11145.pt.
