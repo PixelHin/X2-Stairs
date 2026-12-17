@@ -34,14 +34,16 @@ Nothing on real hardware until simulation gates pass.
 7. Results pushed by Grok Build go in results/ (eval summaries, log
    excerpts) with run folder name in filename.
 
-## Current state (2026-12-17 12:03 HKT)
+## Current state (2026-12-17 15:53 HKT)
 - Stage A stand: PASS (model_250.pt).
 - Stage B walk: NOT passed.
-- arms-v5 FINISHED. Run x2_walk_arms/2026-12-17_10-09-26/model_11145.pt.
-  Episode 156, time_out 0.0007, base_height termination 0.987,
-  error_vel_xy 0.062, forward_progress 0.114, stillness -0.055.
-  Forward drive rose from arms-v4 and the pelvis collapse returned.
-  Walk alive weight stayed 1.0; the logged 0.5 edit is on the stand config.
-  Checkpoints are in export/2026-12-17_arms-v5_10-09-26/iterations/.
-  Eval and MuJoCo replay not run (episode below 700).
-  Next: Muse reads that README and pushes the next package.
+- arms-v6 FINISHED. Run x2_walk_arms/2026-12-17_14-06-20/model_11145.pt.
+  Episode 315, time_out 0.063, base_height termination 0.000,
+  bad_orientation 0.938, error_vel_xy 0.150, forward_progress 0.073,
+  stillness -0.351, swing_knee 0.006. The 0.35 m floor stopped
+  height deaths and the policy tips over. Knees still do not swing.
+  Longer save is model_9500.pt (episode 543, time_out 0.60).
+  Checkpoints are in export/2026-12-17_arms-v6_14-06-20/iterations/.
+  Eval and the MuJoCo pd sweep were not run (episode below 700).
+  Joint-motion note for the next package is docs/2026-12-17-walk-joint-motion.md.
+  Next: Muse reads that README and the joint note, then pushes the next package.
