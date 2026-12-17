@@ -539,7 +539,7 @@ class X2StandEnvCfg(X2FlatEnvCfg):
 
         # --- Rewards: alive/upright/quiet, NO progress/height. ---
         r = self.rewards
-        r.alive.weight = 1.0
+        r.alive.weight = 0.5  # arms-v5: alive paid standing
         r.termination_penalty.weight = -5.0
         r.base_height_maintenance.weight = 1.0
         r.base_drift.weight = -1.0
@@ -666,8 +666,8 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
 
         # --- Commands: forward-biased walking, 10% standing (v2). ---
         cmd = self.commands.base_velocity
-        cmd.rel_standing_envs = 0.15  # arms-v4 curriculum  # v2: was 0.2
-        cmd.ranges.lin_vel_x = (0.1, 0.35)  # arms-v4: slower first  # v3: was 0.2-0.6, balance first
+        cmd.rel_standing_envs = 0.05  # arms-v5 anti stand-still  # arms-v4 curriculum  # v2: was 0.2
+        cmd.ranges.lin_vel_x = (0.2, 0.45)  # arms-v5  # arms-v4: slower first  # v3: was 0.2-0.6, balance first
         cmd.ranges.lin_vel_y = (-0.05, 0.05)  # arms-v3: was +-0.1, forward focus (v4 drifted right)
         cmd.ranges.ang_vel_z = (-0.15, 0.15)  # arms-v3: was +-0.3, anti-circling
         cmd.resampling_time_range = (5.0, 10.0)
@@ -680,13 +680,13 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
         r = self.rewards
         r.alive.weight = 1.0  # arms-v4  # v3: was 0.5, value survival more
         r.termination_penalty.weight = -10.0  # arms-v4  # v3: was -5.0
-        r.forward_progress.weight = 2.0  # arms-v4
-        r.stillness.weight = -1.0  # arms-v4
-        r.track_lin_vel_xy.weight = 4.0  # arms-v4
+        r.forward_progress.weight = 4.0  # arms-v5  # arms-v4
+        r.stillness.weight = -3.0  # arms-v5  # arms-v4
+        r.track_lin_vel_xy.weight = 6.0  # arms-v5  # arms-v4
         r.track_lin_vel_xy.params["std"] = 0.25
         r.track_ang_vel_z.weight = 3.0  # arms-v3: was 1.5, v4 circled right (error_vel_yaw 0.5263)
         r.track_ang_vel_z.params["std"] = 0.15  # arms-v3: was 0.25, tighter heading
-        r.swing_knee.weight = 0.5  # arms-v4: was destabilising  # arms-v3: swing knee into 0.6-0.9 rad band (Li: knee must drive leg)
+        r.swing_knee.weight = 1.0  # arms-v5  # arms-v4: was destabilising  # arms-v3: swing knee into 0.6-0.9 rad band (Li: knee must drive leg)
         r.lateral_vel.weight = -4.0  # arms-v3: tax sideways drift (eval lateral mean 0.38 m)
         r.yaw_rate_error.weight = -3.0  # arms-v3: quadratic yaw gradient where exp kernel saturates
         r.base_height_maintenance.weight = 2.0  # arms-v4 anti-collapse  # Li v4 merged: was 0.5 (arms base had 1.0)
@@ -695,9 +695,9 @@ class X2WalkEnvCfg(X2FlatEnvCfg):
         r.pelvis_drop.weight = -4.0  # arms-v4 anti-collapse  # Li v4 merged: linear penalty 0.66 m -> 0.50 m floor
         r.stance_knee.weight = -1.5  # Li v4 merged: stance knee past 0.60 rad drops pelvis
         # Moderate gait shaping (below v10 weights).
-        r.feet_clearance.weight = 1.5  # arms-v4  # arms-v3: was 2.0, pair with swing-knee flexion
-        r.feet_clearance.params["target_height"] = 0.06  # arms-v4  # arms-v3: was 0.08, real step height
-        r.feet_air_time.weight = 1.0  # arms-v4  # arms-v3: was 1.5, longer swing phase
+        r.feet_clearance.weight = 2.0  # arms-v5  # arms-v4  # arms-v3: was 2.0, pair with swing-knee flexion
+        r.feet_clearance.params["target_height"] = 0.08  # arms-v5  # arms-v4  # arms-v3: was 0.08, real step height
+        r.feet_air_time.weight = 1.5  # arms-v5  # arms-v4  # arms-v3: was 1.5, longer swing phase
         r.single_support.weight = 0.8  # Li v4 merged (arms-base v4 had 1.2)
         r.double_support.weight = -0.2  # Li v4 merged (arms-base v4 had -0.4)
         # v3 Li gait guidance, arms locked:

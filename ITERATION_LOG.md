@@ -41,18 +41,69 @@ To reverse: check out the commit, resume from the base checkpoint.
   feet_clearance 0.0003. Yaw fixed; pelvis collapse remains;
   swing/clearance barely moved. eval/MuJoCo not run (gate missed).
 
-## 2026-12-16 Stage B arms-v4 curriculum-easy — FINISHED, gate not met
-- Base: export/2026-12-16_arms-v3_16-41-33/iterations/model_7147.pt
-  (load_optimizer=False). Run x2_walk_arms/2026-12-16_18-23-33,
-  final model_9146.pt. 4096 envs, 2000 iterations, ended 19:57 HKT.
-- Iter 9146: episode 865.70, time_out 0.7228,
-  base_height termination 0.2564, bad_orientation 0.0226,
-  error_vel_xy 0.3086, error_vel_yaw 0.1338,
-  forward_progress 0.0327, stillness -0.5380,
-  feet_clearance 0.0001, swing_knee 0.0003.
-- Collapse improved (base_height term 0.97 -> 0.26) and most episodes
-  now reach the time limit. Forward progress stayed near zero and
-  stillness stayed largely negative: it stays up by not walking.
-  Velocity error 0.31 misses the 0.15 gate. eval/MuJoCo not run.
-- Reversal: export/2026-12-16_arms-v4_18-23-33/iterations/model_<iter>.pt
-  every 50 iterations through model_9146.pt. metrics.csv has the scalars.
+## 2026-12-16 Stage B arms-v4 curriculum-easy — NEXT (Grok Build)
+- Base: export/.../iterations/model_7147.pt (resume, load_optimizer=False)
+- Changes: commands 0.1-0.35 m/s, standing 15%, alive 1.0,
+  termination -10, height_floor -20, pelvis_drop -4,
+  maintenance 2.0, swing_knee 0.5, clearance 1.5@0.06 m,
+  air_time 1.0, stillness -1, forward 2, track 4,
+  narrow DR (friction 0.8-1.1, mass +-1, gains 0.9-1.1),
+  pushes +-0.1. Rationale: collapse is the blocker; make task
+  easier + anti-collapse stronger, gait shaping gentler.
+- Command (in x2-isaaclab-task-arms after git pull):
+  python scripts\train.py --task walk --num_envs 4096
+  --max_iterations 2000 --resume <path>\model_7147.pt
+- Then eval_walk 0.3/0.5 + MuJoCo arms replay; push results +
+  every-50 iterations to export/ as before. Mid criterion:
+  episode >400 and rising; if stuck <250, stop and report.
+
+## 2026-12-16 Muse review of arms-v3 FAIL + arms-v4 plan (commits 70190d9, 2637c9e)
+- arms-v3 judged FAIL against Stage B gate: final episode 212
+  (gate >=900), base_height termination 0.967, swing_knee 0.003,
+  feet_clearance 0.0003; eval_walk/MuJoCo correctly not run.
+  Yaw fixed (error_vel_yaw 0.058 vs v4 0.5263); pelvis collapse
+  is the remaining blocker. Episode plateaued ~160-215 from
+  iter 6350 (metrics.csv), so model_7147.pt is a fair resume point.
+- arms-v4 curriculum-easy APPROVED as next run: env_cfg verified
+  against log (commands 0.1-0.35, standing 15%, alive 1.0,
+  termination -10, height_floor -20, pelvis_drop -4,
+  maintenance 2.0, swing_knee 0.5, clearance 1.5@0.06 m,
+  air_time 1.0, stillness -1, forward 2, track 4, narrow DR,
+  pushes +-0.1; no preserve_order). Watch: alive 1.0 + standing
+  15% + stillness only -1 partially revives v1 stand-still risk;
+  judge by forward_progress/stillness/error_vel_xy, not episode
+  alone. Mid criterion stands: episode >400 and rising, else
+  stop and report if stuck <250.
+- Exact next instruction for Grok Build: git pull, then in
+  x2-isaaclab-task-arms run
+  python scripts\train.py --task walk --num_envs 4096
+  --max_iterations 2000 --resume <export path>\model_7147.pt
+  (load_optimizer=False already in train.py). Report mid log
+  around +500 iterations; on finish run eval_walk 0.3/0.5 +
+  MuJoCo arms replay pd-scale 0.8/1.0/1.2 only if training
+  episode approaches 900; push results + every-50 iterations
+  to export/ and log outcome here. Stage C stays closed.
+- Reversal: arms-v4 base = export/2026-12-16_arms-v3_16-41-33/
+  iterations/model_7147.pt at commit 70190d9; code at 2637c9e.
+
+## 2026-12-16 Stage B arms-v4 — FAIL stand-still (commit c39848d)
+- Run x2_walk_arms/2026-12-16_18-23-33, final model_9146.pt
+  (export/2026-12-16_arms-v4_18-23-33/iterations/)
+- Iter 9146: episode 866, time_out 0.72, base_height term 0.26
+  (collapse largely fixed), but error_vel_xy 0.31,
+  forward_progress 0.033, stillness -0.54, swing_knee 0.0003.
+  Stays up, does not walk: v1 stand-still relapse as warned.
+  eval/MuJoCo not run.
+
+## 2026-12-17 Stage B arms-v5 forward-drive — NEXT (Grok Build)
+- Base: export/.../iterations/model_9146.pt, 2000 iterations
+- Keep anti-collapse (height_floor -20, pelvis_drop -4,
+  maintenance 2.0, termination -10, narrow DR); restore drive:
+  commands 0.2-0.45, standing 5%, alive 0.5, stillness -3,
+  forward 4, track 6, swing_knee 1.0, clearance 2.0@0.08,
+  air_time 1.5.
+- Command: train.py --task walk --num_envs 4096
+  --max_iterations 2000 --resume <path>\model_9146.pt
+- Judge by forward_progress/stillness/error_vel_xy + episode;
+  eval_walk 0.3/0.5 + MuJoCo pd 0.8/1.0/1.2 if episode >700
+  AND forward_progress clearly up. Push export/ every-50.
